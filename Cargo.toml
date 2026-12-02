@@ -15,7 +15,6 @@ authors = [
 ]
 license = "MIT"
 repository = "https://github.com/jaboatman/ritter"
-homepage = "https://github.com/jaboatman/ritter"
 
 [workspace.dependencies]
 tree-sitter = "0.27"

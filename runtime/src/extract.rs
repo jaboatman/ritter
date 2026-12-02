@@ -290,6 +290,9 @@ macro_rules! extract_from_str {
                 let text = node.utf8_text(source).expect("No text found for node");
                 match text.parse() {
                     Ok(t) => Ok(t),
+                    // NOTE (JAB): The String implementation returns `!`, which triggers an
+                    // unreachable on this line.
+                    #[allow(unreachable_code)]
                     Err(e) => Err(ExtractError::type_conversion(ctx, node, e)),
                 }
             }
