@@ -1,0 +1,30 @@
+---
+source: example/src/main.rs
+expression: ebnf
+---
+source_file = Expression_Number | Expression_Sub | Expression_Mul | Expression_Let | Expression_Complex | Expression_Print | Expression_Vec | Expression_Table ;
+Expression = Expression_Number | Expression_Sub | Expression_Mul | Expression_Let | Expression_Complex | Expression_Print | Expression_Vec | Expression_Table ;
+Expression_Number = /\d+/ ;
+Expression_Sub = Expression, "-", Expression ;
+Expression_Mul = Expression, "*", Expression ;
+Expression_Let = LetExpression ;
+LetExpression = "let", Ident, "=", Expression ;
+Ident = /[a-zA-Z_][a-zA-Z_0-9]*/ ;
+Expression_Complex = ComplexExpression ;
+ComplexExpression = "log", [ "optional" ], LogLevel, [ "(", [ Expression ], ")" ], [ ";" ] ;
+LogLevel = LogLevel_Info | LogLevel_Debug | LogLevel_Trace | LogLevel_Custom ;
+LogLevel_Info = "info" ;
+LogLevel_Debug = "debug" ;
+LogLevel_Trace = "trace" ;
+LogLevel_Custom = CustomLevel ;
+CustomLevel = "custom", "::", Other ;
+Other = Other_Info | Other_Debug | Other_Trace ;
+Other_Info = "info" ;
+Other_Debug = "debug" ;
+Other_Trace = "trace" ;
+Expression_Print = PrintExpression ;
+PrintExpression = "print", "(", [ Expression, { ",", Expression } ], ")" ;
+Expression_Vec = VecExpression ;
+VecExpression = "[", [ Ident, ":", Expression, { ",", Ident, ":", Expression } ], "]", Expression ;
+Expression_Table = NewTable, ";", VecExpression ;
+NewTable = "table", "(", ")" ;

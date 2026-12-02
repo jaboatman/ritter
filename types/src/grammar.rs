@@ -5,7 +5,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 /// Type for the JSON representation of a grammar, mostly copied from `tree_sitter_generate`.
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Grammar {
     pub name: String,
     pub word: Option<String>,
@@ -198,4 +198,106 @@ impl Grammar {
 
         Some(())
     }
+
+    /// Converts this grammar into an EBNF formatted string representation.
+    ///
+    /// Precedence, field, alias, and token wrappers are transparent. Patterns are rendered as
+    /// `/regex/flags`.
+    pub fn to_ebnf(&self) -> String {
+        let mut out = String::new();
+        for (name, rule) in &self.rules {
+            out.push_str(name);
+            out.push_str(" = ");
+            out.push_str(&Self::rule_to_ebnf(rule, EbnfCtx::Top));
+            out.push_str(" ;\n");
+        }
+        out
+    }
+
+    fn rule_to_ebnf(rule: &RuleDef, ctx: EbnfCtx) -> String {
+        match rule {
+            RuleDef::BLANK => "\"\"".to_string(),
+            RuleDef::STRING { value } => format!("\"{}\"", escape_ebnf(value)),
+            RuleDef::PATTERN { value, flags } => {
+                format!(
+                    "/{}/{}",
+                    value.replace('/', "\\/"),
+                    flags.as_deref().unwrap_or("")
+                )
+            }
+            RuleDef::SYMBOL { name } => name.clone(),
+            RuleDef::ALIAS { content, .. }
+            | RuleDef::FIELD { content, .. }
+            | RuleDef::PREC_DYNAMIC { content, .. }
+            | RuleDef::PREC_LEFT { content, .. }
+            | RuleDef::PREC_RIGHT { content, .. }
+            | RuleDef::PREC { content, .. }
+            | RuleDef::TOKEN { content }
+            | RuleDef::IMMEDIATE_TOKEN { content }
+            | RuleDef::RESERVED { content, .. } => Self::rule_to_ebnf(content, ctx),
+            RuleDef::REPEAT { content } => {
+                format!("{{ {} }}", Self::rule_to_ebnf(content, EbnfCtx::Top))
+            }
+            RuleDef::REPEAT1 { content } => {
+                let inner = Self::rule_to_ebnf(content, EbnfCtx::Seq);
+                format!("{inner}, {{ {inner} }}")
+            }
+            RuleDef::CHOICE { members } => {
+                if let Some(inner) = rule.as_optional() {
+                    return format!("[ {} ]", Self::rule_to_ebnf(inner, EbnfCtx::Top));
+                }
+                let s = members
+                    .iter()
+                    .map(|m| Self::rule_to_ebnf(m, EbnfCtx::Choice))
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                s.paren_if(ctx != EbnfCtx::Top)
+            }
+            RuleDef::SEQ { members } => {
+                let s = members
+                    .iter()
+                    .map(|m| Self::rule_to_ebnf(m, EbnfCtx::Seq))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if members.is_empty() {
+                    "\"\"".to_string()
+                } else {
+                    s
+                }
+            }
+        }
+    }
+}
+
+/// Context in which a sub-expression is rendered, used to decide on parenthesization.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EbnfCtx {
+    Top,
+    Choice,
+    Seq,
+}
+
+trait ParenIf {
+    fn paren_if(self, wrap: bool) -> String;
+}
+
+impl ParenIf for String {
+    fn paren_if(self, wrap: bool) -> String {
+        if wrap { format!("( {self} )") } else { self }
+    }
+}
+
+fn escape_ebnf(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
 }

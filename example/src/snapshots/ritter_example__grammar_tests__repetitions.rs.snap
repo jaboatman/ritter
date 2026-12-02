@@ -1,0 +1,13 @@
+---
+source: example/src/main.rs
+expression: ebnf
+---
+source_file = Repetitions_List | Repetitions_ListRep1 | Repetitions_ListNoSep ;
+Repetitions = Repetitions_List | Repetitions_ListRep1 | Repetitions_ListNoSep ;
+Repetitions_List = NumberList ;
+NumberList = "list", [ [ Number ], ",", [ Number ], { ",", [ Number ] } ] ;
+Number = /\d+/ ;
+Repetitions_ListRep1 = NumberListRep1 ;
+NumberListRep1 = "list1", Number, { Number } ;
+Repetitions_ListNoSep = NoSepNumberList ;
+NoSepNumberList = "list2", [ Number, { Number } ] ;

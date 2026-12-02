@@ -112,7 +112,6 @@ mod tests {
     use grammar::Expression;
     use ritter::Language;
 
-    #[wasm_bindgen_test::wasm_bindgen_test]
     #[test]
     fn successful_parses() {
         assert_eq!(

@@ -1,16 +1,12 @@
+use ritter_types::grammar;
 use tree_sitter::Node;
 
 use crate::{Extract, NodeParseResult, ParseResult, extract::ExtractContext};
 
 pub trait Rule: Extract<Output = Self, LeafFn = ()> {
     const RULE_NAME: &'static str;
-    // TODO: Use the grammar::RuleDef and grammar::Grammar
-    // For this to work as expected we need a #[derive(Language)], or at least a `Language` trait
-    // which then has the `parse` function and the `generate_grammar() -> grammar::Grammar`
-    // implementation instead of just producing an ast.
-    // Since we aren't using any of this yet though, we will leave this alone.
-    fn produce_ast() -> String;
-    // Maybe Cow instead.
+    fn produce_ast() -> grammar::RuleDef;
+    fn populate_grammar(grammar: &mut grammar::Grammar);
     fn rule_name() -> &'static str {
         Self::RULE_NAME
     }
@@ -38,7 +34,7 @@ pub trait Rule: Extract<Output = Self, LeafFn = ()> {
 
 /// `Language` is used to represent the root type in a language.
 pub trait Language: Rule {
-    fn produce_grammar() -> String;
+    fn produce_grammar() -> grammar::Grammar;
 
     fn language() -> tree_sitter::Language;
     fn parse(input: &str) -> ParseResult<Self>;

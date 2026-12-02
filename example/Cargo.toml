@@ -19,4 +19,5 @@ ritter-tool = { path = "../tool", version = "0.1.0-pre.1" }
 
 [dev-dependencies]
 insta = "1.39"
-wasm-bindgen-test = "0.3.0"
+ritter-common = { path = "../common", version = "0.1.0-pre.1" }
+syn-inline-mod = "0.6"

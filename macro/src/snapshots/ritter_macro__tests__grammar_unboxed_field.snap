@@ -4,8 +4,24 @@ expression: "rustfmt_code(&expand_grammar(parse_quote!\n{\n    mod grammar\n    
 ---
 mod grammar {
     impl ::ritter::rule::Language for Language {
-        fn produce_grammar() -> String {
-            String::new()
+        fn produce_grammar() -> ::ritter::grammar::Grammar {
+            let root = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            let mut grammar = ::ritter::grammar::Grammar {
+                name: "Language".to_owned(),
+                word: None,
+                rules: Default::default(),
+                extras: vec![],
+            };
+            grammar
+                .rules
+                .insert("source_file".to_string(), ::ritter::grammar::RuleDef::BLANK);
+            let g = &mut grammar;
+            <Self as ::ritter::rule::Rule>::populate_grammar(g);
+            let root_rule = grammar.rules.get(root).cloned();
+            if let Some(root_rule) = root_rule {
+                grammar.rules.insert("source_file".to_string(), root_rule);
+            }
+            grammar
         }
         fn language() -> ::ritter::tree_sitter::Language {
             unsafe extern "C" {
@@ -61,8 +77,28 @@ mod grammar {
     }
     impl ::ritter::rule::Rule for Language {
         const RULE_NAME: &'static str = "Language";
-        fn produce_ast() -> String {
-            String::new()
+        fn produce_ast() -> ::ritter::grammar::RuleDef {
+            ::ritter::grammar::RuleDef::SEQ {
+                members: vec![::ritter::grammar::RuleDef::FIELD {
+                    name: ("e").to_string(),
+                    content: Box::new(::ritter::grammar::RuleDef::SYMBOL {
+                        name: ("Expression").to_string(),
+                    }),
+                }],
+            }
+        }
+        fn populate_grammar(g: &mut ::ritter::grammar::Grammar) {
+            let name = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            if g.rules.contains_key(name) {
+                return;
+            }
+            g.rules.insert(
+                name.to_owned(),
+                <Self as ::ritter::rule::Rule>::produce_ast(),
+            );
+            {
+                <Expression as ::ritter::rule::Rule>::populate_grammar(g);
+            }
         }
     }
     impl ::ritter::Extract for Expression {
@@ -120,8 +156,34 @@ mod grammar {
     }
     impl ::ritter::rule::Rule for Expression {
         const RULE_NAME: &'static str = "Expression";
-        fn produce_ast() -> String {
-            String::new()
+        fn produce_ast() -> ::ritter::grammar::RuleDef {
+            ::ritter::grammar::RuleDef::CHOICE {
+                members: vec![::ritter::grammar::RuleDef::SYMBOL {
+                    name: ("Expression_Number").to_string(),
+                }],
+            }
+        }
+        fn populate_grammar(g: &mut ::ritter::grammar::Grammar) {
+            let name = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            if g.rules.contains_key(name) {
+                return;
+            }
+            g.rules.insert(
+                name.to_owned(),
+                <Self as ::ritter::rule::Rule>::produce_ast(),
+            );
+            g.rules.insert(
+                "Expression_Number".to_string(),
+                ::ritter::grammar::RuleDef::SEQ {
+                    members: vec![::ritter::grammar::RuleDef::FIELD {
+                        name: ("0").to_string(),
+                        content: Box::new(::ritter::grammar::RuleDef::PATTERN {
+                            value: ("\\d+").to_string(),
+                            flags: None,
+                        }),
+                    }],
+                },
+            );
         }
     }
 }

@@ -7,7 +7,7 @@ use ritter_common::{
     expansion::{ExpansionState, RuleDerive},
     *,
 };
-use ritter_types::grammar::{Grammar, RuleDef};
+use ritter_types::grammar::RuleDef;
 use syn::{spanned::Spanned, *};
 
 pub enum ParamOrField {
@@ -36,13 +36,21 @@ pub fn expand_rule(input: DeriveInput) -> Result<proc_macro2::TokenStream> {
     let attrs = input.attrs;
     let (extract, rule) = match input.data {
         Data::Struct(DataStruct { fields, .. }) => {
+            let struct_rule = ctx
+                .grammar
+                .rules
+                .get(&ident.to_string())
+                .expect("Unexpected state, no grammar found");
             let extract_expr = gen_struct_or_variant(
                 fields.clone(),
                 None,
                 ident.clone(),
                 attrs.clone(),
-                &ctx.grammar,
+                struct_rule,
             )?;
+            let rule = rule_def_to_rule_def_expr(struct_rule)?;
+            let g = rule_def_to_grammar_extract(struct_rule)?;
+            let g: Expr = syn::parse_quote!({ #g });
 
             let extract_impl: Item = syn::parse_quote! {
                 impl ::ritter::Extract for #ident {
@@ -66,8 +74,17 @@ pub fn expand_rule(input: DeriveInput) -> Result<proc_macro2::TokenStream> {
             let rule_impl: Item = syn::parse_quote! {
                 impl ::ritter::rule::Rule for #ident {
                     const RULE_NAME: &'static str = #ident_str;
-                    fn produce_ast() -> String {
-                        String::new()
+                    fn produce_ast() -> ::ritter::grammar::RuleDef {
+                        #rule
+                    }
+
+                    fn populate_grammar(g: &mut ::ritter::grammar::Grammar) {
+                        let name = <Self as ::ritter::rule::Rule>::RULE_NAME;
+                        if g.rules.contains_key(name) {
+                            return;
+                        }
+                        g.rules.insert(name.to_owned(), <Self as ::ritter::rule::Rule>::produce_ast());
+                        #g
                     }
                 }
             };
@@ -75,23 +92,40 @@ pub fn expand_rule(input: DeriveInput) -> Result<proc_macro2::TokenStream> {
             (extract_impl, rule_impl)
         }
         Data::Enum(DataEnum { variants, .. }) => {
-            let match_cases: Vec<Arm> = variants
-                .iter()
-                .map(|v| {
-                    let variant_path = format!("{}_{}", ident, v.ident);
+            let enum_rule = ctx
+                .grammar
+                .rules
+                .get(&ident.to_string())
+                .expect("Unexpected state, no grammar found");
 
-                    let extract_expr = gen_struct_or_variant(
-                        v.fields.clone(),
-                        Some(v.ident.clone()),
-                        ident.clone(),
-                        v.attrs.clone(),
-                        &ctx.grammar,
-                    )?;
-                    Ok(syn::parse_quote! {
-                        #variant_path => return #extract_expr
-                    })
-                })
-                .sift::<Vec<Arm>>()?;
+            let mut variant_paths = Vec::with_capacity(variants.len());
+            let mut asts = Vec::with_capacity(variants.len());
+            let mut gs = Vec::with_capacity(variants.len());
+            let mut match_cases: Vec<Arm> = Vec::with_capacity(variants.len());
+            for v in &variants {
+                let variant_path = format!("{}_{}", ident, v.ident);
+                let variant_rule = ctx
+                    .grammar
+                    .rules
+                    .get(&variant_path)
+                    .expect("Unexpected state, no grammar found");
+
+                let extract_expr = gen_struct_or_variant(
+                    v.fields.clone(),
+                    Some(v.ident.clone()),
+                    ident.clone(),
+                    v.attrs.clone(),
+                    variant_rule,
+                )?;
+                match_cases.push(syn::parse_quote! {
+                    #variant_path => return #extract_expr
+                });
+                asts.push(rule_def_to_rule_def_expr(variant_rule)?);
+                gs.push(rule_def_to_grammar_extract(variant_rule)?);
+                variant_paths.push(variant_path);
+            }
+
+            let ast = rule_def_to_rule_def_expr(enum_rule)?;
 
             let enum_name = &ident;
             let ident_str = enum_name.to_string();
@@ -130,8 +164,20 @@ pub fn expand_rule(input: DeriveInput) -> Result<proc_macro2::TokenStream> {
             let rule_impl: Item = syn::parse_quote! {
                 impl ::ritter::rule::Rule for #enum_name {
                     const RULE_NAME: &'static str = #ident_str;
-                    fn produce_ast() -> String {
-                        String::new()
+                    fn produce_ast() -> ::ritter::grammar::RuleDef {
+                        #ast
+                    }
+
+                    fn populate_grammar(g: &mut ::ritter::grammar::Grammar) {
+                        let name = <Self as ::ritter::rule::Rule>::RULE_NAME;
+                        if g.rules.contains_key(name) {
+                            return;
+                        }
+                        g.rules.insert(name.to_owned(), <Self as ::ritter::rule::Rule>::produce_ast());
+                        #(
+                            g.rules.insert(#variant_paths.to_string(), #asts);
+                            #gs
+                        )*
                     }
                 }
             };
@@ -146,10 +192,53 @@ pub fn expand_rule(input: DeriveInput) -> Result<proc_macro2::TokenStream> {
         let tree_sitter_ident = Ident::new(&format!("tree_sitter_{name}"), Span::call_site());
 
         let root_type_docstr = format!("[`{ident}`]");
+        let word = match ctx.grammar.word {
+            Some(w) => quote! { Some(#w.to_owned()) },
+            None => quote! { None },
+        };
+
+        let extras: Vec<_> = ctx
+            .grammar
+            .extras
+            .iter()
+            .map(rule_def_to_rule_def_expr)
+            .sift()?;
+
+        let extras_g: Vec<_> = ctx
+            .grammar
+            .extras
+            .iter()
+            .map(rule_def_to_grammar_extract)
+            .sift()?;
+
         quote! {
             impl ::ritter::rule::Language for #ident {
-                fn produce_grammar() -> String {
-                    String::new()
+                fn produce_grammar() -> ::ritter::grammar::Grammar {
+                    let root = <Self as ::ritter::rule::Rule>::RULE_NAME;
+                    let mut grammar = ::ritter::grammar::Grammar {
+                        name: #name.to_owned(),
+                        word: #word,
+                        rules: Default::default(),
+                        extras: vec![#(#extras),*],
+                    };
+
+                    // `source_file` must be the first rule for tree-sitter, so reserve its slot
+                    // before anything else is inserted.
+                    grammar
+                        .rules
+                        .insert("source_file".to_string(), ::ritter::grammar::RuleDef::BLANK);
+
+                    let g = &mut grammar;
+
+                    <Self as ::ritter::rule::Rule>::populate_grammar(g);
+                    #(#extras_g)*
+
+                    let root_rule = grammar.rules.get(root).cloned();
+                    if let Some(root_rule) = root_rule {
+                        grammar.rules.insert("source_file".to_string(), root_rule);
+                    }
+
+                    grammar
                 }
 
                 fn language() -> ::ritter::tree_sitter::Language {
@@ -256,16 +345,8 @@ fn gen_struct_or_variant(
     variant_ident: Option<Ident>,
     containing_type: Ident,
     container_attrs: Vec<Attribute>,
-    grammar: &Grammar,
+    rule: &RuleDef,
 ) -> Result<Expr> {
-    let path = match &variant_ident {
-        Some(v) => format!("{containing_type}_{v}"),
-        None => containing_type.to_string(),
-    };
-    let rule = grammar
-        .rules
-        .get(&path)
-        .expect("Unexpected state, no grammar found");
     let children_parsed = if fields == Fields::Unit {
         let expr = {
             let dummy_field = Field {
@@ -532,4 +613,201 @@ fn rule_def_add_state(def: &RuleDef, optional: bool, states: &mut Vec<proc_macro
     };
 
     states.push(s);
+}
+
+/// Convert a RuleDef type to a builder statement equivalent of it.
+fn rule_def_to_rule_def_expr(rule: &RuleDef) -> Result<proc_macro2::TokenStream> {
+    let r = match rule {
+        RuleDef::STRING { value } => quote! {
+            ::ritter::grammar::RuleDef::STRING { value: (#value).to_string() }
+        },
+        RuleDef::PATTERN { value, flags } => {
+            let flags = match flags {
+                Some(s) => quote! { Some((#s).to_string()) },
+                None => quote! { None },
+            };
+            quote! {
+                ::ritter::grammar::RuleDef::PATTERN { value: (#value).to_string(), flags: #flags }
+            }
+        }
+        RuleDef::SYMBOL { name } => quote! {
+            ::ritter::grammar::RuleDef::SYMBOL { name: (#name).to_string() }
+        },
+        RuleDef::CHOICE { members } => {
+            let members: Vec<_> = members
+                .iter()
+                .map(rule_def_to_rule_def_expr)
+                .collect::<Result<_>>()?;
+            quote! {
+                ::ritter::grammar::RuleDef::CHOICE { members: vec![ #(#members),* ] }
+            }
+        }
+
+        RuleDef::ALIAS {
+            content,
+            named,
+            value,
+        } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::ALIAS {
+                    content: Box::new(#content),
+                    named: #named,
+                    value: (#value).to_string(),
+                }
+            }
+        }
+        RuleDef::FIELD { name, content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::FIELD { name: (#name).to_string(), content: Box::new(#content) }
+            }
+        }
+        RuleDef::SEQ { members } => {
+            let members: Vec<_> = members
+                .iter()
+                .map(rule_def_to_rule_def_expr)
+                .collect::<Result<_>>()?;
+            quote! {
+                ::ritter::grammar::RuleDef::SEQ { members: vec![ #(#members),* ] }
+            }
+        }
+        RuleDef::REPEAT { content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::REPEAT { content: Box::new(#content) }
+            }
+        }
+        RuleDef::REPEAT1 { content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::REPEAT1 { content: Box::new(#content) }
+            }
+        }
+        RuleDef::PREC_DYNAMIC { value, content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::PREC_DYNAMIC { value: #value, content: Box::new(#content) }
+            }
+        }
+        RuleDef::PREC_LEFT { value, content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            let value = match value {
+                ritter_types::grammar::PrecedenceValue::Integer(i) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Integer(#i)
+                    }
+                }
+                ritter_types::grammar::PrecedenceValue::Name(n) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Name((#n).to_string())
+                    }
+                }
+            };
+            quote! {
+                ::ritter::grammar::RuleDef::PREC_LEFT { value: #value, content: Box::new(#content) }
+            }
+        }
+        RuleDef::PREC_RIGHT { value, content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            let value = match value {
+                ritter_types::grammar::PrecedenceValue::Integer(i) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Integer(#i)
+                    }
+                }
+                ritter_types::grammar::PrecedenceValue::Name(n) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Name((#n).to_string())
+                    }
+                }
+            };
+            quote! {
+                ::ritter::grammar::RuleDef::PREC_RIGHT { value: #value, content: Box::new(#content) }
+            }
+        }
+        RuleDef::PREC { value, content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            let value = match value {
+                ritter_types::grammar::PrecedenceValue::Integer(i) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Integer(#i)
+                    }
+                }
+                ritter_types::grammar::PrecedenceValue::Name(n) => {
+                    quote! {
+                        ::ritter::grammar::PrecedenceValue::Name((#n).to_string())
+                    }
+                }
+            };
+            quote! {
+                ::ritter::grammar::RuleDef::PREC { value: #value, content: Box::new(#content) }
+            }
+        }
+        RuleDef::TOKEN { content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::TOKEN { content: Box::new(#content) }
+            }
+        }
+        RuleDef::IMMEDIATE_TOKEN { content } => {
+            let content = rule_def_to_rule_def_expr(content)?;
+            quote! {
+                ::ritter::grammar::RuleDef::IMMEDIATE_TOKEN { content: Box::new(#content) }
+            }
+        }
+        RuleDef::BLANK => {
+            // TODO: This seems wrong.
+            quote! {
+                ::ritter::grammar::RuleDef::BLANK
+            }
+        }
+        RuleDef::RESERVED { .. } => unreachable!("RESERVED not supported in this context"),
+    };
+    Ok(r)
+}
+
+fn rule_def_to_grammar_extract(rule: &RuleDef) -> Result<proc_macro2::TokenStream> {
+    let r = match rule {
+        RuleDef::STRING { .. } => quote! {},
+        RuleDef::PATTERN { .. } => quote! {},
+        RuleDef::SYMBOL { name } => {
+            let ty = Ident::new(name, Span::call_site());
+            quote! {
+                <#ty as ::ritter::rule::Rule>::populate_grammar(g);
+            }
+        }
+        RuleDef::CHOICE { members } => {
+            let members: Vec<_> = members
+                .iter()
+                .map(rule_def_to_grammar_extract)
+                .collect::<Result<_>>()?;
+            quote! {
+                #(#members)*
+            }
+        }
+
+        RuleDef::ALIAS { content, .. } => rule_def_to_grammar_extract(content)?,
+        RuleDef::FIELD { name: _, content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::SEQ { members } => {
+            let members: Vec<_> = members
+                .iter()
+                .map(rule_def_to_grammar_extract)
+                .collect::<Result<_>>()?;
+            quote! {
+                #(#members)*
+            }
+        }
+        RuleDef::REPEAT { content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::REPEAT1 { content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::PREC_DYNAMIC { value: _, content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::PREC_LEFT { value: _, content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::PREC_RIGHT { value: _, content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::PREC { value: _, content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::TOKEN { content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::IMMEDIATE_TOKEN { content } => rule_def_to_grammar_extract(content)?,
+        RuleDef::BLANK => quote! {},
+        RuleDef::RESERVED { .. } => unreachable!("RESERVED not supported in this context"),
+    };
+    Ok(r)
 }

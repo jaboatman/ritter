@@ -85,3 +85,47 @@ fn process_input<T: Debug + Language>(input: &str) {
         emitter.emit(&diagnostics);
     }
 }
+
+/// Checks that the grammar generated at build time from the source file matches the grammar
+/// produced at runtime by the derive macro.
+#[cfg(test)]
+mod grammar_tests {
+    use ritter::Language;
+
+    fn assert_grammars_match<T: Language>(source_file: &str) {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src")
+            .join(source_file);
+        let file = syn_inline_mod::parse_and_inline_modules(&path);
+        let expected = ritter_common::expansion::generate_grammar(file.items)
+            .unwrap()
+            .expect("grammar should be generated");
+
+        let actual = T::produce_grammar();
+        assert_eq!(actual, expected);
+
+        // Test EBNF form here as well.
+        let ebnf = actual.to_ebnf();
+        insta::assert_snapshot!(source_file, ebnf);
+    }
+
+    #[test]
+    fn arithmetic() {
+        assert_grammars_match::<crate::arithmetic::grammar::Expression>("arithmetic.rs");
+    }
+
+    #[test]
+    fn optionals() {
+        assert_grammars_match::<crate::optionals::grammar::Language>("optionals.rs");
+    }
+
+    #[test]
+    fn repetitions() {
+        assert_grammars_match::<crate::repetitions::grammar::Repetitions>("repetitions.rs");
+    }
+
+    #[test]
+    fn words() {
+        assert_grammars_match::<crate::words::grammar::Words>("words.rs");
+    }
+}

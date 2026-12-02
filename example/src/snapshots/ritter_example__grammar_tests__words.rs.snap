@@ -1,0 +1,7 @@
+---
+source: example/src/main.rs
+expression: ebnf
+---
+source_file = "if", Ident ;
+Words = "if", Ident ;
+Ident = /[a-z_]+/ ;

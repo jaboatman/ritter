@@ -4,8 +4,24 @@ expression: "rustfmt_code(&expand_grammar(parse_quote!\n{\n    mod grammar\n    
 ---
 mod grammar {
     impl ::ritter::rule::Language for Expr {
-        fn produce_grammar() -> String {
-            String::new()
+        fn produce_grammar() -> ::ritter::grammar::Grammar {
+            let root = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            let mut grammar = ::ritter::grammar::Grammar {
+                name: "Expr".to_owned(),
+                word: None,
+                rules: Default::default(),
+                extras: vec![],
+            };
+            grammar
+                .rules
+                .insert("source_file".to_string(), ::ritter::grammar::RuleDef::BLANK);
+            let g = &mut grammar;
+            <Self as ::ritter::rule::Rule>::populate_grammar(g);
+            let root_rule = grammar.rules.get(root).cloned();
+            if let Some(root_rule) = root_rule {
+                grammar.rules.insert("source_file".to_string(), root_rule);
+            }
+            grammar
         }
         fn language() -> ::ritter::tree_sitter::Language {
             unsafe extern "C" {
@@ -122,8 +138,59 @@ mod grammar {
     }
     impl ::ritter::rule::Rule for Expr {
         const RULE_NAME: &'static str = "Expr";
-        fn produce_ast() -> String {
-            String::new()
+        fn produce_ast() -> ::ritter::grammar::RuleDef {
+            ::ritter::grammar::RuleDef::CHOICE {
+                members: vec![
+                    ::ritter::grammar::RuleDef::SYMBOL {
+                        name: ("Expr_Number").to_string(),
+                    },
+                    ::ritter::grammar::RuleDef::SYMBOL {
+                        name: ("Expr_Neg").to_string(),
+                    },
+                ],
+            }
+        }
+        fn populate_grammar(g: &mut ::ritter::grammar::Grammar) {
+            let name = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            if g.rules.contains_key(name) {
+                return;
+            }
+            g.rules.insert(
+                name.to_owned(),
+                <Self as ::ritter::rule::Rule>::produce_ast(),
+            );
+            g.rules.insert(
+                "Expr_Number".to_string(),
+                ::ritter::grammar::RuleDef::SEQ {
+                    members: vec![::ritter::grammar::RuleDef::FIELD {
+                        name: ("0").to_string(),
+                        content: Box::new(::ritter::grammar::RuleDef::PATTERN {
+                            value: ("\\d+").to_string(),
+                            flags: None,
+                        }),
+                    }],
+                },
+            );
+            g.rules.insert(
+                "Expr_Neg".to_string(),
+                ::ritter::grammar::RuleDef::SEQ {
+                    members: vec![
+                        ::ritter::grammar::RuleDef::FIELD {
+                            name: ("_bang").to_string(),
+                            content: Box::new(::ritter::grammar::RuleDef::STRING {
+                                value: ("!").to_string(),
+                            }),
+                        },
+                        ::ritter::grammar::RuleDef::FIELD {
+                            name: ("value").to_string(),
+                            content: Box::new(::ritter::grammar::RuleDef::SYMBOL {
+                                name: ("Expr").to_string(),
+                            }),
+                        },
+                    ],
+                },
+            );
+            <Expr as ::ritter::rule::Rule>::populate_grammar(g);
         }
     }
 }
