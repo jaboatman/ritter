@@ -426,21 +426,20 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "ritter"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "insta",
  "log",
  "ritter-macro",
  "ritter-types",
  "serde",
- "serde_json",
  "tempfile",
  "tree-sitter",
 ]
 
 [[package]]
 name = "ritter-common"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "itertools",
  "proc-macro2",
@@ -452,7 +451,7 @@ dependencies = [
 
 [[package]]
 name = "ritter-example"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "codemap",
  "codemap-diagnostic",
@@ -466,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "ritter-macro"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "insta",
  "proc-macro2",
@@ -479,7 +478,7 @@ dependencies = [
 
 [[package]]
 name = "ritter-tool"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "cc",
  "insta",
@@ -495,11 +494,10 @@ dependencies = [
 
 [[package]]
 name = "ritter-types"
-version = "0.1.0-pre.1"
+version = "0.1.0-pre.2"
 dependencies = [
  "indexmap",
  "serde",
- "serde_json",
 ]
 
 [[package]]
