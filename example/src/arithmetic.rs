@@ -1,10 +1,11 @@
 pub mod grammar {
-    use ritter::Rule;
-    #[derive(PartialEq, Eq, Debug, Rule)]
-    #[language]
-    #[extras(
-        // whitespace
-        re(r"\s")
+    use ritter::{Language, Rule};
+    #[derive(PartialEq, Eq, Debug, Rule, Language)]
+    #[language(
+        extras(
+            // whitespace
+            re(r"\s")
+        )
     )]
     pub enum Expression {
         Number(#[leaf(pattern(r"\d+"))] i32),

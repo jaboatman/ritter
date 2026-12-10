@@ -60,9 +60,9 @@ ParseResult {
             lookaheads: [],
             reason: Extract {
                 struct_name: "Words",
-                field_name: "keyword",
+                field_name: "word",
                 reason: FieldExtraction {
-                    message: "fields didn't match, cursor had: None, expected: keyword",
+                    message: "fields didn't match, cursor had: None, expected: word",
                 },
             },
         },

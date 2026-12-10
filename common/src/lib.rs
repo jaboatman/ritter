@@ -11,69 +11,66 @@ use syn::{
 
 pub mod expansion;
 
-/// Language expression parsed from an attribute.
-/// `#[language]` is the default, additional fields can be provided like so:
-/// `#[language(name = "example")]`
-#[derive(Debug, Clone)]
-pub struct LanguageExpr {
-    // Useful to hold this for a useful span location on error generation.
-    pub path: Ident,
-    pub name: Option<String>,
+pub struct NamedValueOrCall {
+    pub name: Ident,
+    pub value: ExprOrArgs,
 }
 
-impl LanguageExpr {
-    pub fn from_attr(a: &Attribute) -> Result<Self> {
-        let path = a.path().require_ident()?.clone();
-        if path != "language" {
-            panic!("Expected language in LanguageExpr, this is a bug in ritter");
+#[expect(clippy::large_enum_variant)]
+pub enum ExprOrArgs {
+    Expr(Expr),
+    Input(Vec<Expr>),
+}
+
+impl ExprOrArgs {
+    pub fn to_input(&self) -> Result<&Vec<Expr>> {
+        match self {
+            Self::Input(input) => Ok(input),
+            Self::Expr(e) => Err(Error::new(e.span(), "Unexpected expression")),
         }
-        let mut s = Self { path, name: None };
-        if matches!(&a.meta, Meta::List(_)) {
-            let args =
-                a.parse_args_with(Punctuated::<NameValueExpr, Token![,]>::parse_terminated)?;
-            for arg in args {
-                if arg.path == "name" {
-                    if s.name.is_some() {
-                        return Err(Error::new(arg.path.span(), "Duplicate name field"));
-                    }
-                    let value = match arg.expr {
-                        Expr::Lit(ExprLit {
+    }
+
+    pub fn to_expr(&self) -> Result<&Expr> {
+        match self {
+            Self::Expr(e) => Ok(e),
+            Self::Input(_) => Err(Error::new(Span::call_site(), "Unexpected call")),
+        }
+    }
+}
+
+impl Parse for NamedValueOrCall {
+    fn parse(input: ParseStream) -> Result<Self> {
+        if input.peek2(Token![=]) {
+            let name = input.parse()?;
+            let _eq: Token![=] = input.parse()?;
+            let value = ExprOrArgs::Expr(input.parse()?);
+            Ok(Self { name, value })
+        } else {
+            let expr: Expr = input.parse()?;
+            match expr {
+                Expr::Call(ExprCall {
+                    attrs: _,
+                    func,
+                    paren_token: _,
+                    args,
+                }) => {
+                    let name = match &*func {
+                        Expr::Path(ExprPath {
                             attrs: _,
-                            lit: Lit::Str(s),
-                        }) => s,
-                        _ => {
-                            return Err(Error::new(
-                                arg.expr.span(),
-                                "name must be a literal string",
-                            ));
-                        }
+                            qself: _,
+                            path,
+                        }) => path.require_ident()?.clone(),
+                        k => return Err(syn::Error::new(k.span(), "Expected path")),
                     };
-                    s.name = Some(value.value());
+                    let vec = args.into_iter().collect();
+                    Ok(Self {
+                        name,
+                        value: ExprOrArgs::Input(vec),
+                    })
                 }
+                _ => Err(Error::new(expr.span(), "Unexpected input")),
             }
         }
-        Ok(s)
-    }
-
-    pub fn name(&self) -> Option<String> {
-        self.name.clone()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NameValueExpr {
-    pub path: Ident,
-    pub eq_token: Token![=],
-    pub expr: Expr,
-}
-
-impl Parse for NameValueExpr {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        Ok(NameValueExpr {
-            path: input.parse()?,
-            eq_token: input.parse()?,
-            expr: input.parse()?,
-        })
     }
 }
 
@@ -308,4 +305,28 @@ pub fn wrap_leaf_type(ty: &Type, skip_over: &HashSet<&str>) -> Type {
     } else {
         parse_quote!(::ritter::extract::WithLeaf<#ty, _>)
     }
+}
+
+pub fn check_is_derive(d: &DeriveInput, name: &str) -> bool {
+    d.attrs.iter().any(|a| {
+        let Ok(list) = a.meta.require_list() else {
+            return false;
+        };
+        let Some(derives) = list
+            .parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)
+            .ok()
+        else {
+            // Should be infallible to parse derive tokens
+            return false;
+        };
+        derives.iter().any(|p| {
+            if p.segments.len() == 2 {
+                p.segments[0].ident == "ritter" && p.segments[1].ident == name
+            } else if p.segments.len() == 1 {
+                p.segments[0].ident == name
+            } else {
+                false
+            }
+        })
+    })
 }

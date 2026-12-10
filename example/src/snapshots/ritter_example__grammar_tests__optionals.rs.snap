@@ -3,5 +3,5 @@ source: example/src/main.rs
 expression: ebnf
 ---
 source_file = [ Number ], "_", [ Number ], [ "." ] ;
-Language = [ Number ], "_", [ Number ], [ "." ] ;
+OptionalsLanguage = [ Number ], "_", [ Number ], [ "." ] ;
 Number = /\d+/ ;

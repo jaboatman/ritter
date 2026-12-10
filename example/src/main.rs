@@ -60,7 +60,7 @@ fn main() {
         match grammar {
             "Expression" => process_input::<arithmetic::grammar::Expression>(input),
             "Repetition" => process_input::<repetitions::grammar::Repetitions>(input),
-            "Optional" => process_input::<optionals::grammar::Language>(input),
+            "Optional" => process_input::<optionals::grammar::OptionalsLanguage>(input),
             "Word" => process_input::<words::grammar::Words>(input),
             _ => {}
         }
@@ -116,7 +116,7 @@ mod grammar_tests {
 
     #[test]
     fn optionals() {
-        assert_grammars_match::<crate::optionals::grammar::Language>("optionals.rs");
+        assert_grammars_match::<crate::optionals::grammar::OptionalsLanguage>("optionals.rs");
     }
 
     #[test]

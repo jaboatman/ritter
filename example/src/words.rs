@@ -1,13 +1,14 @@
 pub mod grammar {
-    use ritter::Rule;
+    use ritter::{Language, Rule};
 
-    #[derive(Debug, Rule)]
-    #[language]
-    #[extras(re(r"\s"))]
-    #[word(Ident)]
+    #[derive(Debug, Rule, Language)]
+    #[language(
+        extras(re(r"\s")),
+        word = Ident
+    )]
     #[allow(dead_code)]
     pub struct Words {
-        #[leaf("if")]
+        #[text("if")]
         keyword: (),
         #[leaf(Ident)]
         word: String,
@@ -15,7 +16,6 @@ pub mod grammar {
 
     #[derive(Debug, Rule)]
     #[leaf(pattern(r"[a-z_]+"))]
-    #[allow(dead_code)]
     pub struct Ident;
 }
 

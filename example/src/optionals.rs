@@ -1,11 +1,11 @@
 #[allow(dead_code)]
 pub mod grammar {
+    use ritter::Language;
     use ritter::Rule;
     use ritter::Spanned;
 
-    #[derive(Debug, Rule)]
-    #[language]
-    pub struct Language {
+    #[derive(Debug, Rule, Language)]
+    pub struct OptionalsLanguage {
         v: Option<Number>,
         #[leaf("_")]
         _s: (),
@@ -28,13 +28,13 @@ mod tests {
 
     #[test]
     fn optional_grammar() {
-        insta::assert_debug_snapshot!(grammar::Language::parse("_"));
-        insta::assert_debug_snapshot!(grammar::Language::parse("_."));
-        insta::assert_debug_snapshot!(grammar::Language::parse("1_"));
-        insta::assert_debug_snapshot!(grammar::Language::parse("1_."));
-        insta::assert_debug_snapshot!(grammar::Language::parse("1_2"));
-        insta::assert_debug_snapshot!(grammar::Language::parse("1_2."));
-        insta::assert_debug_snapshot!(grammar::Language::parse("_2"));
-        insta::assert_debug_snapshot!(grammar::Language::parse("_2."));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("_"));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("_."));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("1_"));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("1_."));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("1_2"));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("1_2."));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("_2"));
+        insta::assert_debug_snapshot!(grammar::OptionalsLanguage::parse("_2."));
     }
 }

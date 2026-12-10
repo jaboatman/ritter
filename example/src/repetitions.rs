@@ -1,9 +1,8 @@
 #[allow(dead_code)]
 pub mod grammar {
-    use ritter::{Rule, Spanned};
-    #[derive(Debug, Rule)]
-    #[language]
-    #[extras(re(r"\s"))]
+    use ritter::{Language, Rule, Spanned};
+    #[derive(Debug, Rule, Language)]
+    #[language(extras(re(r"\s")))]
     pub enum Repetitions {
         List(NumberList),
         ListRep1(NumberListRep1),

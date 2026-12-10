@@ -6,6 +6,31 @@ use ritter_types::grammar::Grammar;
 use syn::{parse::Parse, punctuated::Punctuated, spanned::Spanned};
 
 #[derive(Debug)]
+pub struct LanguageDerive {
+    pub ident: syn::Ident,
+    pub attrs: Vec<Attribute>,
+    pub params: LanguageParams,
+    pub data: syn::Data,
+}
+
+impl LanguageDerive {
+    pub fn is(d: &DeriveInput) -> bool {
+        check_is_derive(d, "Language")
+    }
+
+    // Used by the proc macro directly.
+    pub fn from_derive_input_known(d: DeriveInput) -> Result<Self> {
+        let extras = LanguageParams::new(&d.attrs)?;
+        Ok(Self {
+            ident: d.ident,
+            attrs: d.attrs,
+            params: extras.unwrap_or_default(),
+            data: d.data,
+        })
+    }
+}
+
+#[derive(Debug)]
 pub struct RuleDerive {
     pub ident: syn::Ident,
     pub attrs: Vec<Attribute>,
@@ -14,26 +39,8 @@ pub struct RuleDerive {
 }
 
 impl RuleDerive {
-    pub fn from_derive_input(d: DeriveInput) -> Result<Option<Self>> {
-        if d.attrs.iter().any(|a| {
-            let Ok(list) = a.meta.require_list() else {
-                return false;
-            };
-            let Some(derives) = list
-                .parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)
-                .ok()
-            else {
-                // Should be infallible to parse derive tokens
-                return false;
-            };
-            derives
-                .iter()
-                .any(|p| p == &parse_quote!(ritter::Rule) || p == &parse_quote!(Rule))
-        }) {
-            Ok(Some(Self::from_derive_input_known(d)?))
-        } else {
-            Ok(None)
-        }
+    pub fn is(d: &DeriveInput) -> bool {
+        check_is_derive(d, "Rule")
     }
 
     // Used by the proc macro directly.
@@ -103,7 +110,7 @@ pub fn generate_grammar(root_file: Vec<Item>) -> Result<Option<Grammar>> {
 
 pub struct ExpansionState {
     pub grammar: Grammar,
-    pub language_rule: Option<(Ident, LanguageExpr)>,
+    pub language_rule: Option<(Ident, LanguageParams)>,
     // Accumulated errors.
     pub error: Option<Error>,
 }
@@ -194,10 +201,10 @@ impl ExpansionState {
         Ok(())
     }
 
-    fn set_language(&mut self, ident: &Ident, lang: LanguageExpr) -> Result<()> {
+    fn set_language(&mut self, ident: &Ident, lang: LanguageParams) -> Result<()> {
         if let Some((existing, _)) = &self.language_rule {
             return Err(self.accumulate_error(Error::new(
-                lang.path.span(),
+                ident.span(),
                 format!(
                     "Language rule already defined as {existing}, found duplicate with {ident}",
                 ),
@@ -224,10 +231,16 @@ fn process_item(item: Item, ctx: &mut ExpansionState) -> Result<()> {
         Item::Struct(_) | Item::Enum(_) => {
             // Try and convert it to a derive.
             let stream = item.to_token_stream();
-            let input = RuleDerive::from_derive_input(syn::parse2(stream)?)?;
-            if let Some(input) = input {
+            let inputs: DeriveInput = syn::parse2(stream)?;
+            dbg!(&inputs);
+            if dbg!(RuleDerive::is(&inputs)) {
+                let input = RuleDerive::from_derive_input_known(inputs.clone())?;
                 // Parse the structure now.
                 process_rule(input, ctx)?;
+            }
+            if dbg!(LanguageDerive::is(&inputs)) {
+                let input = LanguageDerive::from_derive_input_known(inputs)?;
+                process_language(input, ctx)?;
             }
         }
         Item::Mod(m) => {
@@ -245,10 +258,8 @@ fn process_item(item: Item, ctx: &mut ExpansionState) -> Result<()> {
     Ok(())
 }
 
-pub fn process_rule(input: RuleDerive, ctx: &mut ExpansionState) -> Result<()> {
-    if let Some(l) = &input.params.language {
-        ctx.set_language(&input.ident, l.clone())?;
-    }
+pub fn process_language(input: LanguageDerive, ctx: &mut ExpansionState) -> Result<()> {
+    ctx.set_language(&input.ident, input.params.clone())?;
     if let Some(word) = &input.params.word {
         let rule = word.evaluate()?;
         match rule {
@@ -263,12 +274,6 @@ pub fn process_rule(input: RuleDerive, ctx: &mut ExpansionState) -> Result<()> {
         }
     }
     if let Some(extras) = &input.params.extras {
-        if input.params.language.is_none() {
-            return Err(Error::new(
-                extras.span(),
-                "Cannot specify extras without #[language]",
-            ));
-        }
         let (extras, errs): (Vec<_>, Vec<_>) = extras
             .iter()
             .map(|input| input.evaluate())
@@ -282,10 +287,11 @@ pub fn process_rule(input: RuleDerive, ctx: &mut ExpansionState) -> Result<()> {
         }
         ctx.grammar.extras = extras;
     }
-    // if input.extras.word {
-    //     ctx.set_word(&input.ident);
-    // }
 
+    Ok(())
+}
+
+pub fn process_rule(input: RuleDerive, ctx: &mut ExpansionState) -> Result<()> {
     let ident = input.ident;
 
     match input.data {
@@ -337,12 +343,6 @@ fn gen_field(
 ) -> Result<(RuleDef, bool)> {
     let precs = RuleParams::new(&attrs)?;
 
-    if precs.language.is_some() {
-        return Err(Error::new(
-            leaf_type.span(),
-            "Cannot specify language on a field",
-        ));
-    }
     let leaf_attr = attrs.iter().find(|attr| sitter_attr_matches(attr, "leaf"));
 
     let text_attr = attrs.iter().find(|attr| sitter_attr_matches(attr, "text"));
@@ -548,15 +548,82 @@ fn gen_struct_or_variant(
     Ok(())
 }
 
+/// Definitions parsed from the `#[language(...)]` expression on a `derive(Language)`
+#[derive(Debug, Clone, Default)]
+pub struct LanguageParams {
+    // Useful to hold this for a useful span location on error generation.
+    pub path: Option<Ident>,
+    pub name: Option<String>,
+    pub extras: Option<Vec<TsInput>>,
+    pub word: Option<TsInput>,
+}
+
+impl LanguageParams {
+    fn new(attrs: &[Attribute]) -> Result<Option<Self>> {
+        attrs
+            .iter()
+            .find(|a| a.path().require_ident().unwrap() == "language")
+            .map(Self::from_attr)
+            .transpose()
+    }
+    pub fn from_attr(a: &Attribute) -> Result<Self> {
+        let path = a.path().require_ident()?.clone();
+        if path != "language" {
+            panic!("Expected language in LanguageExpr, this is a bug in ritter");
+        }
+
+        let attrs =
+            a.parse_args_with(Punctuated::<NamedValueOrCall, Token![,]>::parse_terminated)?;
+        let extras = attrs
+            .iter()
+            .find(|a| a.name == "extras")
+            .map(|a| {
+                let input = a.value.to_input()?;
+                Ok::<_, Error>(input.iter().map(TsInput::new).collect())
+            })
+            .transpose()?;
+
+        let word = attrs
+            .iter()
+            .find(|a| a.name == "word")
+            .map(|a| a.value.to_expr().map(TsInput::new))
+            .transpose()?;
+        let name = attrs
+            .iter()
+            .find(|a| a.name == "name")
+            .map(|a| {
+                let expr = a.value.to_expr()?;
+                let value = match expr {
+                    Expr::Lit(ExprLit {
+                        attrs: _,
+                        lit: Lit::Str(s),
+                    }) => s,
+                    _ => {
+                        return Err(Error::new(expr.span(), "name must be a literal string"));
+                    }
+                };
+                Ok(value.value())
+            })
+            .transpose()?;
+        Ok(Self {
+            path: Some(path),
+            name,
+            word,
+            extras,
+        })
+    }
+
+    pub fn name(&self) -> Option<String> {
+        self.name.clone()
+    }
+}
+
 #[derive(Debug)]
 pub struct RuleParams {
     pub prec_param: Option<Expr>,
     pub prec_left_param: Option<Expr>,
     pub prec_right_param: Option<Expr>,
     pub prec_dynamic_param: Option<Expr>,
-    pub language: Option<LanguageExpr>,
-    pub extras: Option<Punctuated<TsInput, Token![,]>>,
-    pub word: Option<TsInput>,
 }
 
 impl RuleParams {
@@ -598,40 +665,11 @@ impl RuleParams {
             ));
         }
 
-        let extras = attrs
-            .iter()
-            .find(|a| sitter_attr_matches(a, "extras"))
-            .map(|a| a.parse_args_with(Punctuated::<TsInput, Token![,]>::parse_terminated))
-            .transpose()?;
-
-        let language = attrs
-            .iter()
-            .find(|a| sitter_attr_matches(a, "language"))
-            .map(LanguageExpr::from_attr)
-            .transpose()?;
-        let word = attrs
-            .iter()
-            .find(|a| sitter_attr_matches(a, "word"))
-            .map(|a| a.parse_args_with(TsInput::parse))
-            .transpose()?;
-        // TODO: Refactor this and make it a sub-field of the `LanguageExpr` type instead.
-        if language.is_none()
-            && let Some(w) = &word
-        {
-            return Err(Error::new(
-                w.span(),
-                "Cannot specify #[word] on non-language rule",
-            ));
-        }
-
         Ok(Self {
             prec_param,
             prec_left_param,
             prec_right_param,
             prec_dynamic_param,
-            extras,
-            word,
-            language,
         })
     }
 

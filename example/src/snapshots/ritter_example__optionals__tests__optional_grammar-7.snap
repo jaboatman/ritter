@@ -1,10 +1,10 @@
 ---
 source: example/src/optionals.rs
-expression: "grammar::Language::parse(\"_2\")"
+expression: "grammar::OptionalsLanguage::parse(\"_2\")"
 ---
 ParseResult {
     result: Some(
-        Language {
+        OptionalsLanguage {
             v: None,
             _s: (),
             t: Spanned {

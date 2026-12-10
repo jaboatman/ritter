@@ -154,8 +154,7 @@ mod tests {
     fn enum_with_named_field() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub enum Expr {
                     Number(
                             #[leaf(pattern(r"\d+"))]
@@ -183,8 +182,7 @@ mod tests {
     fn enum_transformed_fields() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub enum Expression {
                     Number(
                         #[leaf(pattern(r"\d+"))]
@@ -208,8 +206,7 @@ mod tests {
     fn enum_recursive() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub enum Expression {
                     Number(
                         #[leaf(pattern(r"\d+"))]
@@ -237,8 +234,7 @@ mod tests {
     fn enum_prec_left() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub enum Expression {
                     Number(
                         #[leaf(pattern(r"\d+"))]
@@ -268,9 +264,8 @@ mod tests {
     fn enum_conflicts_prec_dynamic() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[word(Identifier)]
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(word = Identifier)]
                 pub struct Program(pub Vec<Statement>);
 
                 #[derive(ritter::Rule)]
@@ -360,10 +355,11 @@ mod tests {
     fn grammar_with_extras() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub enum Expression {
                     Number(
@@ -387,8 +383,7 @@ mod tests {
     fn grammar_unboxed_field() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub struct Language {
                     e: Expression,
                 }
@@ -416,10 +411,11 @@ mod tests {
     fn grammar_repeat() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             pub mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub struct NumberList {
                     #[sep_by(",")]
@@ -447,10 +443,11 @@ mod tests {
     fn grammar_repeat_no_delimiter() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             pub mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub struct NumberList {
                     numbers: Vec<Number>,
@@ -477,10 +474,11 @@ mod tests {
     fn grammar_repeat1() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             pub mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub struct NumberList {
                     #[repeat(non_empty = true)]
@@ -509,8 +507,7 @@ mod tests {
     fn struct_optional() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub struct Language {
                     #[leaf(re(r"\d+"))]
                     v: Option<i32>,
@@ -546,8 +543,7 @@ mod tests {
                         value: u32
                 }
 
-                #[derive(ritter::Rule)]
-                #[language]
+                #[derive(ritter::Rule, ritter::Language)]
                 pub enum Expr {
                     Numbers(
                         #[repeat1]
@@ -572,10 +568,11 @@ mod tests {
             mod grammar {
                 use ritter::Spanned;
 
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub struct NumberList {
                     #[leaf(re(r"\d+"))]
@@ -597,10 +594,11 @@ mod tests {
     fn immediate() {
         let m = if let syn::Item::Mod(m) = parse_quote! {
             mod grammar {
-                #[derive(ritter::Rule)]
-                #[language]
-                #[extras(
-                    re(r"\s")
+                #[derive(ritter::Rule, ritter::Language)]
+                #[language(
+                    extras(
+                        re(r"\s")
+                    )
                 )]
                 pub struct StringFragment(
                     #[immediate]

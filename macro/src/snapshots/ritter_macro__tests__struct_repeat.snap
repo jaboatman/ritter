@@ -1,41 +1,8 @@
 ---
 source: macro/src/lib.rs
-expression: "rustfmt_code(&expand_grammar(parse_quote!\n{\n    mod grammar\n    {\n        #[derive(ritter::Rule)] #[language] pub struct NumberList\n        { numbers: Vec<Number>, } #[derive(ritter::Rule)] pub struct Number\n        { #[leaf(re(r\"\\d+\"))] v: i32 } #[derive(ritter::Rule)] #[extra] struct\n        Whitespace { #[leaf(pattern(r\"\\s\"))] _whitespace: (), }\n    }\n}).to_token_stream().to_string())"
+expression: "rustfmt_code(&expand_grammar(parse_quote!\n{\n    mod grammar\n    {\n        #[derive(ritter::Rule, ritter::Language)] pub struct NumberList\n        { numbers: Vec<Number>, } #[derive(ritter::Rule)] pub struct Number\n        { #[leaf(re(r\"\\d+\"))] v: i32 } #[derive(ritter::Rule)] #[extra] struct\n        Whitespace { #[leaf(pattern(r\"\\s\"))] _whitespace: (), }\n    }\n}).to_token_stream().to_string())"
 ---
 mod grammar {
-    impl ::ritter::rule::Language for NumberList {
-        fn produce_grammar() -> ::ritter::grammar::Grammar {
-            let root = <Self as ::ritter::rule::Rule>::RULE_NAME;
-            let mut grammar = ::ritter::grammar::Grammar {
-                name: "NumberList".to_owned(),
-                word: None,
-                rules: Default::default(),
-                extras: vec![],
-            };
-            grammar
-                .rules
-                .insert("source_file".to_string(), ::ritter::grammar::RuleDef::BLANK);
-            let g = &mut grammar;
-            <Self as ::ritter::rule::Rule>::populate_grammar(g);
-            let root_rule = grammar.rules.get(root).cloned();
-            if let Some(root_rule) = root_rule {
-                grammar.rules.insert("source_file".to_string(), root_rule);
-            }
-            grammar
-        }
-        fn language() -> ::ritter::tree_sitter::Language {
-            unsafe extern "C" {
-                fn tree_sitter_NumberList() -> ::ritter::tree_sitter::Language;
-            }
-            unsafe { tree_sitter_NumberList() }
-        }
-        #[doc = r" Parse an input string according to the grammar. Returns either any parsing errors that happened, or a"]
-        #[doc = "[`NumberList`]"]
-        #[doc = r" instance containing the parsed structured data."]
-        fn parse(input: &str) -> ::ritter::ParseResult<Self> {
-            ::ritter::__private::parse(input, Self::language)
-        }
-    }
     impl ::ritter::Extract for NumberList {
         type Output = Self;
         type LeafFn = ();
@@ -108,6 +75,39 @@ mod grammar {
             {
                 <Number as ::ritter::rule::Rule>::populate_grammar(g);
             }
+        }
+    }
+    impl ::ritter::rule::Language for NumberList {
+        fn produce_grammar() -> ::ritter::grammar::Grammar {
+            let root = <Self as ::ritter::rule::Rule>::RULE_NAME;
+            let mut grammar = ::ritter::grammar::Grammar {
+                name: "NumberList".to_owned(),
+                word: None,
+                rules: Default::default(),
+                extras: vec![],
+            };
+            grammar
+                .rules
+                .insert("source_file".to_string(), ::ritter::grammar::RuleDef::BLANK);
+            let g = &mut grammar;
+            <Self as ::ritter::rule::Rule>::populate_grammar(g);
+            let root_rule = grammar.rules.get(root).cloned();
+            if let Some(root_rule) = root_rule {
+                grammar.rules.insert("source_file".to_string(), root_rule);
+            }
+            grammar
+        }
+        fn language() -> ::ritter::tree_sitter::Language {
+            unsafe extern "C" {
+                fn tree_sitter_NumberList() -> ::ritter::tree_sitter::Language;
+            }
+            unsafe { tree_sitter_NumberList() }
+        }
+        #[doc = r" Parse an input string according to the grammar. Returns either any parsing errors that happened, or a"]
+        #[doc = "[`NumberList`]"]
+        #[doc = r" instance containing the parsed structured data."]
+        fn parse(input: &str) -> ::ritter::ParseResult<Self> {
+            ::ritter::__private::parse(input, Self::language)
         }
     }
     impl ::ritter::Extract for Number {

@@ -28,37 +28,49 @@ fn main() {
 ```
 
 ## Defining a Grammar
-See [examples](examples/) for some complete examples of how to define and use a grammar.
+See [examples](examples/)
 
 ## Type Annotations
 ritter supports a number of annotations that can be applied to type and fields in your grammar. These annotations can be used to control how the parser behaves, and how the resulting AST is constructed.
 
-### `#[language]`
-This annotation marks the entrypoint for parsing, and determines which AST type will be returned from parsing. Only one type in the grammar can be marked as the entrypoint.
+### `derive(Rule)` and `derive(Language)`
+Grammar nodes are defined as `Rule`s which must be derived. Every grammar must have exactly one `derive(Language)` which indicates it as the top-level rule and the root node
+of the AST for your language.
 
 ```rust
-#[derive(Rule)]
-#[language]
+#[derive(Rule, Language)]
 struct Code {
     ...
 }
 ````
 
-### `#[extras(...)]`
-This annotation can be used on the `#[language]` rule to specify a list of extras. These extras are specified
-using the same DSL as `#[leaf(...)]` and `#[text(...)]`. These rules are inserted to the `extras` array in the
-grammar.
+### `#[language(...)]`
+The `Language` node can have a `#[language(...)]` annotation with a few fields to specify top-level behavior for parsing. These include:
+* `extras(...)` specifies "extra" rules in the grammar.
+* `word = ...` specifies the "word" rule for the grammar.
+* `name = ...` renames the grammar, otherwise defaults to the struct name.
 
 ```rust
-#[derive(Rule)]
-#[language]
-#[extras(
-    re(r"\s") // allows whitespace in the grammar.
-)]
+use ritter::{Rule, Language};
+
+#[derive(Rule, Language)]
+#[language(
+    extras(
+        re(r"\s") // allows whitespace in the grammar.
+    ),
+    name = "code", // Overrides the name
+    word = Ident // Sets the word as the Ident rule
+]
 struct Code {
     ...
 }
+
+#[derive(Rule)]
+#[leaf(re(r"[a-zA-Z_][a-zA-Z_0-9]*"))]
+struct Ident;
 ```
+
+For a description what these do, see the [tree sitter DSL](https://tree-sitter.github.io/tree-sitter/creating-parsers/2-the-grammar-dsl.html).
 
 ## Field Annotations
 ### `#[leaf(...)]` and `#[text(...)]`
@@ -100,22 +112,6 @@ Usually, whitespace is optional before each token. This attribute means that the
 
 ### `#[skip(...)]`
 This annotation can be used to define a field that does not correspond to anything in the input string, such as some metadata. This annotation takes a single parameter, which is the value that should be used to populate that field at runtime.
-
-### `#[word]`
-This annotation marks the field as a Tree Sitter [word](https://tree-sitter.github.io/tree-sitter/creating-parsers#keywords), which is useful when handling errors involving keywords. Like `#[extras]`, the `#[word]` is specified on the `#[language]` implementation:
-
-```rust
-#[derive(Debug, Rule)]
-#[language]
-#[word(Ident)]
-pub struct Language {
-    // ...
-}
-
-#[derive(Rule)]
-#[leaf(re(r"[a-zA-Z_]+"))]
-pub struct Ident;
-```
 
 ## Partial AST and Errors
 ritter, like tree-sitter, can produce a partial AST along with its errors. Calling `Language::parse` will
