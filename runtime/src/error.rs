@@ -226,7 +226,7 @@ impl<'a> NodeError<'a> {
         } else {
             // Find the endpoint.
             let node = match self.first_error_child() {
-                Some(c) => dbg!(c),
+                Some(c) => c,
                 None => self.node,
             };
 

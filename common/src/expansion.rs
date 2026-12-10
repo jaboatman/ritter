@@ -232,13 +232,12 @@ fn process_item(item: Item, ctx: &mut ExpansionState) -> Result<()> {
             // Try and convert it to a derive.
             let stream = item.to_token_stream();
             let inputs: DeriveInput = syn::parse2(stream)?;
-            dbg!(&inputs);
-            if dbg!(RuleDerive::is(&inputs)) {
+            if RuleDerive::is(&inputs) {
                 let input = RuleDerive::from_derive_input_known(inputs.clone())?;
                 // Parse the structure now.
                 process_rule(input, ctx)?;
             }
-            if dbg!(LanguageDerive::is(&inputs)) {
+            if LanguageDerive::is(&inputs) {
                 let input = LanguageDerive::from_derive_input_known(inputs)?;
                 process_language(input, ctx)?;
             }
