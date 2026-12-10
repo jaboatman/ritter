@@ -5,7 +5,11 @@ fn main() {
         let example = example.unwrap();
         let path = example.path();
         if path.is_file() && path.file_stem().unwrap().to_str().unwrap() != "main" {
-            ritter_tool::build_parser(&path);
+            let path_name = path.file_stem().unwrap().to_str().unwrap();
+            ritter_tool::ParserBuilder::default()
+                .output(format!("parser/{path_name}"))
+                .build(&path);
+            // ritter_tool::build_parser(&path);
         }
     }
 }

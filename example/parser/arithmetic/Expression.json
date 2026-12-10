@@ -1,0 +1,689 @@
+{
+  "name": "Expression",
+  "word": null,
+  "rules": {
+    "source_file": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Number"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Sub"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Mul"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Let"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Complex"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Print"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Vec"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Table"
+        }
+      ]
+    },
+    "Expression_Number": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "PATTERN",
+            "value": "\\d+"
+          }
+        }
+      ]
+    },
+    "Expression_Sub": {
+      "type": "PREC_LEFT",
+      "value": 1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "0",
+            "content": {
+              "type": "SYMBOL",
+              "name": "Expression"
+            }
+          },
+          {
+            "type": "FIELD",
+            "name": "1",
+            "content": {
+              "type": "STRING",
+              "value": "-"
+            }
+          },
+          {
+            "type": "FIELD",
+            "name": "2",
+            "content": {
+              "type": "SYMBOL",
+              "name": "Expression"
+            }
+          }
+        ]
+      }
+    },
+    "Expression_Mul": {
+      "type": "PREC_LEFT",
+      "value": 2,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "0",
+            "content": {
+              "type": "SYMBOL",
+              "name": "Expression"
+            }
+          },
+          {
+            "type": "FIELD",
+            "name": "1",
+            "content": {
+              "type": "STRING",
+              "value": "*"
+            }
+          },
+          {
+            "type": "FIELD",
+            "name": "2",
+            "content": {
+              "type": "SYMBOL",
+              "name": "Expression"
+            }
+          }
+        ]
+      }
+    },
+    "Expression_Let": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "LetExpression"
+          }
+        }
+      ]
+    },
+    "Expression_Complex": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "ComplexExpression"
+          }
+        }
+      ]
+    },
+    "Expression_Print": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "PrintExpression"
+          }
+        }
+      ]
+    },
+    "Expression_Vec": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "VecExpression"
+          }
+        }
+      ]
+    },
+    "Expression_Table": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "NewTable"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "1",
+          "content": {
+            "type": "STRING",
+            "value": ";"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "2",
+          "content": {
+            "type": "SYMBOL",
+            "name": "VecExpression"
+          }
+        }
+      ]
+    },
+    "Expression": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Number"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Sub"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Mul"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Let"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Complex"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Print"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Vec"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Expression_Table"
+        }
+      ]
+    },
+    "NewTable": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "table"
+        },
+        {
+          "type": "STRING",
+          "value": "("
+        },
+        {
+          "type": "STRING",
+          "value": ")"
+        }
+      ]
+    },
+    "LetExpression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_let",
+          "content": {
+            "type": "STRING",
+            "value": "let"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "var",
+          "content": {
+            "type": "SYMBOL",
+            "name": "Ident"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "_eq",
+          "content": {
+            "type": "STRING",
+            "value": "="
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "val",
+          "content": {
+            "type": "SYMBOL",
+            "name": "Expression"
+          }
+        }
+      ]
+    },
+    "LogLevel_Info": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "info"
+      }
+    },
+    "LogLevel_Debug": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "debug"
+      }
+    },
+    "LogLevel_Trace": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "trace"
+      }
+    },
+    "LogLevel_Custom": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "CustomLevel"
+          }
+        }
+      ]
+    },
+    "LogLevel": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "LogLevel_Info"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "LogLevel_Debug"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "LogLevel_Trace"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "LogLevel_Custom"
+        }
+      ]
+    },
+    "Other_Info": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "info"
+      }
+    },
+    "Other_Debug": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "debug"
+      }
+    },
+    "Other_Trace": {
+      "type": "FIELD",
+      "name": "unit",
+      "content": {
+        "type": "STRING",
+        "value": "trace"
+      }
+    },
+    "Other": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "Other_Info"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Other_Debug"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Other_Trace"
+        }
+      ]
+    },
+    "CustomLevel": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_custom",
+          "content": {
+            "type": "STRING",
+            "value": "custom"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "_co",
+          "content": {
+            "type": "STRING",
+            "value": "::"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "Other"
+          }
+        }
+      ]
+    },
+    "ComplexExpression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_log",
+          "content": {
+            "type": "STRING",
+            "value": "log"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "optional",
+              "content": {
+                "type": "STRING",
+                "value": "optional"
+              }
+            }
+          ]
+        },
+        {
+          "type": "FIELD",
+          "name": "level",
+          "content": {
+            "type": "SYMBOL",
+            "name": "LogLevel"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "ex",
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "("
+                  },
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "Expression"
+                      },
+                      {
+                        "type": "BLANK"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "STRING",
+                    "value": ")"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "_semi",
+              "content": {
+                "type": "STRING",
+                "value": ";"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "VecExpression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_vec",
+          "content": {
+            "type": "STRING",
+            "value": "["
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "things",
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "Ident"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": ":"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "Expression"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "REPEAT",
+                    "content": {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": ","
+                        },
+                        {
+                          "type": "SEQ",
+                          "members": [
+                            {
+                              "type": "SYMBOL",
+                              "name": "Ident"
+                            },
+                            {
+                              "type": "STRING",
+                              "value": ":"
+                            },
+                            {
+                              "type": "SYMBOL",
+                              "name": "Expression"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "FIELD",
+          "name": "_vec_close",
+          "content": {
+            "type": "STRING",
+            "value": "]"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "other",
+          "content": {
+            "type": "SYMBOL",
+            "name": "Expression"
+          }
+        }
+      ]
+    },
+    "PrintExpression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_print",
+          "content": {
+            "type": "STRING",
+            "value": "print"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "_lparen",
+          "content": {
+            "type": "STRING",
+            "value": "("
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "inputs",
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "Expression"
+                  },
+                  {
+                    "type": "REPEAT",
+                    "content": {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": ","
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "Expression"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "FIELD",
+          "name": "_rparen",
+          "content": {
+            "type": "STRING",
+            "value": ")"
+          }
+        }
+      ]
+    },
+    "Ident": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "PATTERN",
+            "value": "[a-zA-Z_][a-zA-Z_0-9]*"
+          }
+        }
+      ]
+    }
+  },
+  "extras": [
+    {
+      "type": "PATTERN",
+      "value": "\\s"
+    }
+  ]
+}

@@ -78,6 +78,7 @@ fn generate_parser(grammar: &serde_json::Value, out_dir: Option<&Path>) -> Resul
         .unwrap();
 
     let dir = if let Some(out) = out_dir {
+        std::fs::create_dir_all(out).unwrap();
         out
     } else {
         tempfile.path()

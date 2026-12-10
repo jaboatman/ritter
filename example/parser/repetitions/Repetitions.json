@@ -1,0 +1,219 @@
+{
+  "name": "Repetitions",
+  "word": null,
+  "rules": {
+    "source_file": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_List"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_ListRep1"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_ListNoSep"
+        }
+      ]
+    },
+    "Repetitions_List": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "NumberList"
+          }
+        }
+      ]
+    },
+    "Repetitions_ListRep1": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "NumberListRep1"
+          }
+        }
+      ]
+    },
+    "Repetitions_ListNoSep": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "0",
+          "content": {
+            "type": "SYMBOL",
+            "name": "NoSepNumberList"
+          }
+        }
+      ]
+    },
+    "Repetitions": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_List"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_ListRep1"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "Repetitions_ListNoSep"
+        }
+      ]
+    },
+    "NumberList": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_list",
+          "content": {
+            "type": "STRING",
+            "value": "list"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "numbers",
+              "content": {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "BLANK"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "Number"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "REPEAT1",
+                    "content": {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": ","
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "BLANK"
+                            },
+                            {
+                              "type": "SYMBOL",
+                              "name": "Number"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "NumberListRep1": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_list",
+          "content": {
+            "type": "STRING",
+            "value": "list1"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "numbers",
+          "content": {
+            "type": "REPEAT1",
+            "content": {
+              "type": "FIELD",
+              "name": "numbers",
+              "content": {
+                "type": "SYMBOL",
+                "name": "Number"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NoSepNumberList": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "_list",
+          "content": {
+            "type": "STRING",
+            "value": "list2"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "BLANK"
+            },
+            {
+              "type": "FIELD",
+              "name": "numbers",
+              "content": {
+                "type": "REPEAT1",
+                "content": {
+                  "type": "FIELD",
+                  "name": "numbers",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "Number"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "Number": {
+      "type": "PATTERN",
+      "value": "\\d+"
+    }
+  },
+  "extras": [
+    {
+      "type": "PATTERN",
+      "value": "\\s"
+    }
+  ]
+}
